@@ -9,6 +9,7 @@ import com.floorsbridge.core.model.HealthConnectFloorsRecord
 import com.floorsbridge.core.model.SyncFailureKind
 import com.floorsbridge.core.ports.HealthConnectFloorsSink
 import com.floorsbridge.core.ports.SyncSourceException
+import kotlinx.coroutines.CancellationException
 
 object HealthConnectRecordConverter {
     fun toSdkRecord(record: HealthConnectFloorsRecord): FloorsClimbedRecord {
@@ -47,10 +48,14 @@ class HealthConnectFloorsSinkImpl(
 
     override suspend fun hasWritePermission(): Boolean {
         if (!isAvailable()) return false
-        return runCatching {
+        return try {
             val client = HealthConnectClient.getOrCreate(context)
             writePermission in client.permissionController.getGrantedPermissions()
-        }.getOrDefault(false)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Throwable) {
+            false
+        }
     }
 
     override suspend fun upsertFloors(records: List<HealthConnectFloorsRecord>) {
@@ -65,6 +70,8 @@ class HealthConnectFloorsSinkImpl(
             val client = HealthConnectClient.getOrCreate(context)
             val sdkRecords = records.map(HealthConnectRecordConverter::toSdkRecord)
             client.insertRecords(sdkRecords)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (security: SecurityException) {
             throw SyncSourceException(
                 kind = SyncFailureKind.HEALTH_CONNECT_PERMISSION_DENIED,

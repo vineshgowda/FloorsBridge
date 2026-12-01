@@ -38,9 +38,8 @@ class MainActivity : ComponentActivity() {
                 DashboardScreen(
                     state = state,
                     onRequestSamsungPermission = {
-                        lifecycleScope.launch {
+                        viewModel.requestSamsungPermission {
                             appContainer.samsungHealthGateway.requestReadPermission(this@MainActivity)
-                            viewModel.refreshPermissions()
                         }
                     },
                     onRequestHealthConnectPermission = {

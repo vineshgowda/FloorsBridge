@@ -68,6 +68,13 @@ object SamsungErrorMapper {
             )
         }
     }
+
+    fun truncatedPagination(maxPages: Int): SyncSourceException {
+        return SyncSourceException(
+            kind = SyncFailureKind.TRANSIENT,
+            message = "Samsung Health returned more than $maxPages pages; sync aborted to avoid partial data.",
+        )
+    }
 }
 
 class SamsungFloorsSourceImpl(
@@ -109,7 +116,12 @@ class SamsungFloorsSourceImpl(
     }
 
     override suspend fun requestReadPermission(activity: Activity): Boolean {
-        if (!isSamsungHealthInstalled()) return false
+        if (!isSamsungHealthInstalled()) {
+            throw SyncSourceException(
+                kind = SyncFailureKind.SAMSUNG_NOT_INSTALLED,
+                message = "Samsung Health is not installed on this device.",
+            )
+        }
         return try {
             val granted = healthDataStore.requestPermissions(setOf(readPermission), activity)
             readPermission in granted
@@ -118,10 +130,12 @@ class SamsungFloorsSourceImpl(
         } catch (resolvable: ResolvablePlatformException) {
             if (resolvable.hasResolution) {
                 runCatching { resolvable.resolve(activity) }
+                false
+            } else {
+                throw SamsungErrorMapper.map(resolvable)
             }
-            false
-        } catch (_: Throwable) {
-            false
+        } catch (sdkError: HealthDataException) {
+            throw SamsungErrorMapper.map(sdkError)
         }
     }
 
@@ -146,9 +160,13 @@ class SamsungFloorsSourceImpl(
         var pagesFetched = 0
 
         try {
-            while (pagesFetched < MAX_PAGES) {
+            while (true) {
+                if (pagesFetched >= MAX_PAGES) {
+                    throw SamsungErrorMapper.truncatedPagination(MAX_PAGES)
+                }
                 val builder = DataType.FloorsClimbedType.TOTAL.requestBuilder
                     .setLocalTimeFilterWithGroup(timeFilter, timeGroup)
+                    .setPageSize(PAGE_SIZE)
                     .setOrdering(Ordering.ASC)
                 if (!pageToken.isNullOrEmpty()) {
                     builder.setPageToken(pageToken)
@@ -186,6 +204,7 @@ class SamsungFloorsSourceImpl(
     }
 
     companion object {
-        private const val MAX_PAGES = 50
+        private const val PAGE_SIZE = 200
+        private const val MAX_PAGES = 200
     }
 }

@@ -12,7 +12,12 @@ import com.floorsbridge.core.model.SyncIntervalHours
 import com.floorsbridge.core.model.SyncPreferencesState
 import com.floorsbridge.core.model.SyncResult
 import com.floorsbridge.core.model.SyncTrigger
+import com.floorsbridge.core.ports.SyncSourceException
 import com.floorsbridge.core.sync.SyncFloorsUseCase
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -38,6 +43,17 @@ data class DashboardUiState(
     val isSyncing: Boolean = false,
     val statusBanner: String? = null,
 )
+
+fun displayedTodayFloors(
+    lastSuccessEpochMillis: Long?,
+    lastTodayFloors: Double,
+    today: LocalDate = LocalDate.now(),
+    zoneId: ZoneId = ZoneId.systemDefault(),
+): Double? {
+    val lastEpoch = lastSuccessEpochMillis ?: return null
+    val lastDate = Instant.ofEpochMilli(lastEpoch).atZone(zoneId).toLocalDate()
+    return if (lastDate == today) lastTodayFloors else null
+}
 
 class FloorsBridgeViewModel(
     private val stateStore: SyncPreferencesRepository,
@@ -96,6 +112,30 @@ class FloorsBridgeViewModel(
             stateStore.setInterval(interval)
             val enabled = _uiState.value.prefs.autoSyncEnabled
             syncScheduler.applySchedule(enabled, interval)
+        }
+    }
+
+    fun requestSamsungPermission(requester: suspend () -> Boolean) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(statusBanner = null) }
+            try {
+                val granted = requester()
+                if (!granted) {
+                    _uiState.update {
+                        it.copy(statusBanner = "Samsung Health Floors Climbed permission was not granted.")
+                    }
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: SyncSourceException) {
+                _uiState.update { it.copy(statusBanner = error.message) }
+            } catch (unexpected: Throwable) {
+                _uiState.update {
+                    it.copy(statusBanner = unexpected.message ?: "Samsung Health permission request failed.")
+                }
+            } finally {
+                refreshPermissions()
+            }
         }
     }
 

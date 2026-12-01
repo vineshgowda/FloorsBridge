@@ -139,8 +139,12 @@ private fun TodaySummaryCard(state: DashboardUiState) {
                     },
                 )
             }
+            val todayFloors = displayedTodayFloors(
+                lastSuccessEpochMillis = state.prefs.lastSuccessEpochMillis,
+                lastTodayFloors = state.prefs.lastTodayFloors,
+            )
             Text(
-                text = formatFloors(state.prefs.lastTodayFloors),
+                text = todayFloors?.let(::formatFloors) ?: "—",
                 style = MaterialTheme.typography.displaySmall,
                 fontWeight = FontWeight.Bold,
             )

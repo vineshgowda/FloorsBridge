@@ -34,4 +34,10 @@ class SamsungErrorMapperTest {
         assertEquals(SyncFailureKind.TRANSIENT, timeout.kind)
         assertEquals(SyncFailureKind.TRANSIENT, disconnected.kind)
     }
+
+    @Test
+    fun `truncatedPaginationException classifies as TRANSIENT`() {
+        val error = SamsungErrorMapper.truncatedPagination(maxPages = 200)
+        assertEquals(SyncFailureKind.TRANSIENT, error.kind)
+    }
 }

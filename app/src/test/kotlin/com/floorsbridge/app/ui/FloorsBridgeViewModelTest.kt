@@ -210,4 +210,50 @@ class FloorsBridgeViewModelTest {
         assertFalse(vm.uiState.value.isSyncing)
         assertEquals("Enable Developer Mode in Samsung Health", vm.uiState.value.statusBanner)
     }
+
+    @Test
+    fun `requestSamsungPermission surfaces error message in banner when Developer Mode is off`() = runTest(testDispatcher) {
+        val store = FakePreferencesRepository()
+        val samsung = object : SamsungHealthGateway {
+            override fun isSamsungHealthInstalled(): Boolean = true
+            override suspend fun hasReadPermission(): Boolean = false
+            override suspend fun requestReadPermission(activity: Activity): Boolean {
+                throw SyncSourceException(
+                    SyncFailureKind.DEVELOPER_MODE_DISABLED,
+                    "Enable Developer Mode for Data Read in Samsung Health.",
+                )
+            }
+            override suspend fun readHourlyTotals(windowStart: Instant, windowEnd: Instant, zoneId: ZoneId) = emptyList<HourlyFloorsBucket>()
+        }
+        val hc = FakeHealthConnectGateway()
+        val vm = FloorsBridgeViewModel(
+            store,
+            samsung,
+            hc,
+            FakeScheduler(),
+            SyncFloorsUseCase(samsung, hc, store, ClockProvider { now }, { berlin }),
+        )
+        advanceUntilIdle()
+
+        vm.requestSamsungPermission {
+            throw SyncSourceException(
+                SyncFailureKind.DEVELOPER_MODE_DISABLED,
+                "Enable Developer Mode for Data Read in Samsung Health.",
+            )
+        }
+        advanceUntilIdle()
+
+        assertEquals("Enable Developer Mode for Data Read in Samsung Health.", vm.uiState.value.statusBanner)
+    }
+
+    @Test
+    fun `displayedTodayFloors returns null when last sync was yesterday and value when today`() {
+        val yesterdayEpoch = Instant.parse("2026-11-30T21:00:00Z").toEpochMilli()
+        val todayEpoch = Instant.parse("2026-12-01T10:00:00Z").toEpochMilli()
+        val todayDate = java.time.LocalDate.of(2026, 12, 1)
+
+        assertEquals(null, displayedTodayFloors(yesterdayEpoch, 12.0, todayDate, berlin))
+        assertEquals(12.0, displayedTodayFloors(todayEpoch, 12.0, todayDate, berlin))
+        assertEquals(null, displayedTodayFloors(null, 12.0, todayDate, berlin))
+    }
 }
