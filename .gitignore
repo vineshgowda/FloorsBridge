@@ -6,6 +6,7 @@ local.properties
 *.iml
 .superpowers/
 app/libs/*.aar
+app/libs/*.zip
 !app/libs/.gitkeep
 *.keystore
 *.jks

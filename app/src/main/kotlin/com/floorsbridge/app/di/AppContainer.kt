@@ -8,7 +8,7 @@ import androidx.work.WorkManager
 import com.floorsbridge.app.data.DataStoreSyncStateStore
 import com.floorsbridge.app.data.HealthConnectFloorsSinkImpl
 import com.floorsbridge.app.data.HealthConnectGateway
-import com.floorsbridge.app.data.PendingSamsungSdkGateway
+import com.floorsbridge.app.data.SamsungFloorsSourceImpl
 import com.floorsbridge.app.data.SamsungHealthGateway
 import com.floorsbridge.app.work.SyncScheduler
 import com.floorsbridge.app.work.WorkManagerSyncScheduler
@@ -23,7 +23,7 @@ class AppContainer(context: Context) {
 
     val stateStore: DataStoreSyncStateStore = DataStoreSyncStateStore(appContext.floorsBridgeDataStore)
     val healthConnectGateway: HealthConnectGateway = HealthConnectFloorsSinkImpl(appContext)
-    val samsungHealthGateway: SamsungHealthGateway = PendingSamsungSdkGateway(appContext)
+    val samsungHealthGateway: SamsungHealthGateway = SamsungFloorsSourceImpl(appContext)
     val syncScheduler: SyncScheduler = WorkManagerSyncScheduler(WorkManager.getInstance(appContext))
 
     val syncFloorsUseCase: SyncFloorsUseCase = SyncFloorsUseCase(
