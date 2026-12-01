@@ -18,12 +18,18 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
+interface SyncPreferencesRepository : SyncStateStore {
+    val stateFlow: Flow<SyncPreferencesState>
+    suspend fun setAutoSyncEnabled(enabled: Boolean)
+    suspend fun setInterval(interval: SyncIntervalHours)
+}
+
 class DataStoreSyncStateStore(
     private val dataStore: DataStore<Preferences>,
     private val gson: Gson = Gson(),
-) : SyncStateStore {
+) : SyncPreferencesRepository {
 
-    val stateFlow: Flow<SyncPreferencesState> = dataStore.data.map { prefs ->
+    override val stateFlow: Flow<SyncPreferencesState> = dataStore.data.map { prefs ->
         val autoSync = prefs[AUTO_SYNC_KEY] ?: true
         val intervalHours = prefs[INTERVAL_HOURS_KEY] ?: SyncIntervalHours.SIX.hours
         val interval = SyncIntervalHours.entries.firstOrNull { it.hours == intervalHours }
@@ -40,13 +46,13 @@ class DataStoreSyncStateStore(
 
     override suspend fun readState(): SyncPreferencesState = stateFlow.first()
 
-    suspend fun setAutoSyncEnabled(enabled: Boolean) {
+    override suspend fun setAutoSyncEnabled(enabled: Boolean) {
         dataStore.edit { prefs ->
             prefs[AUTO_SYNC_KEY] = enabled
         }
     }
 
-    suspend fun setInterval(interval: SyncIntervalHours) {
+    override suspend fun setInterval(interval: SyncIntervalHours) {
         dataStore.edit { prefs ->
             prefs[INTERVAL_HOURS_KEY] = interval.hours
         }
