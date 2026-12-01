@@ -1,9 +1,11 @@
 package com.floorsbridge.app.data
 
 import android.content.Context
+import android.os.Build
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.FloorsClimbedRecord
+import androidx.health.connect.client.records.metadata.Device
 import androidx.health.connect.client.records.metadata.Metadata
 import com.floorsbridge.core.model.HealthConnectFloorsRecord
 import com.floorsbridge.core.model.SyncFailureKind
@@ -12,14 +14,23 @@ import com.floorsbridge.core.ports.SyncSourceException
 import kotlinx.coroutines.CancellationException
 
 object HealthConnectRecordConverter {
-    fun toSdkRecord(record: HealthConnectFloorsRecord): FloorsClimbedRecord {
+    fun toSdkRecord(
+        record: HealthConnectFloorsRecord,
+        manufacturer: String = Build.MANUFACTURER ?: "Samsung",
+        model: String = Build.MODEL ?: "Android",
+    ): FloorsClimbedRecord {
         return FloorsClimbedRecord(
             startTime = record.startTime,
             startZoneOffset = record.startZoneOffset,
             endTime = record.endTime,
             endZoneOffset = record.endZoneOffset,
             floors = record.floors,
-            metadata = Metadata.unknownRecordingMethod(
+            metadata = Metadata.autoRecorded(
+                device = Device(
+                    type = Device.TYPE_PHONE,
+                    manufacturer = manufacturer,
+                    model = model,
+                ),
                 clientRecordId = record.clientRecordId,
                 clientRecordVersion = record.clientRecordVersion,
             ),
@@ -68,7 +79,7 @@ class HealthConnectFloorsSinkImpl(
         }
         try {
             val client = HealthConnectClient.getOrCreate(context)
-            val sdkRecords = records.map(HealthConnectRecordConverter::toSdkRecord)
+            val sdkRecords = records.map { HealthConnectRecordConverter.toSdkRecord(it) }
             client.insertRecords(sdkRecords)
         } catch (cancelled: CancellationException) {
             throw cancelled
