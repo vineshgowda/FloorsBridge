@@ -15,4 +15,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "FloorsBridge"
-include(":core")
+include(":core", ":app")
